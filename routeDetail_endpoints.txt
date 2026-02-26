@@ -1,0 +1,138 @@
+# line webhook จัดการเกี่ยวกับบริการ line ต่างๆ
+app.include_router(line_webhook.router, prefix="/webhook")
+
+endpoint
+    post.("/webhook/")
+        จัดการ event ของ line ตาม text ที่ได้รับจาก webhook
+
+    
+    post.("/webhook/create")    ///อาจไม่ได้ใช้
+    get.("/webhook/myrequest")  ///อาจไม่ได้ใช้
+
+---------------------------------------------------------------------------------------------------
+
+# repairs order จัดการเกี่ยวกับ คำร้องซ่อมต่างๆ
+
+endpoint
+    post.("/repairs/create")  # สร้างคำร้องของซ่อมขึ้นบนระบบ
+        body{
+            deviceType: str
+            problemType: str
+            problemDetail: str
+            deliveryDate: date
+            pickupDate: date
+            address: str
+            fullName : str
+            phoneNumber : str
+        }
+        return "คำร้องซ่อม ที่เราสร้าง"
+
+   
+    get.("/repairs/myrepair")  # เรียก คำร้องของซ่อม ตามlineId 1รายการ
+        body{
+            lineId : str
+        }
+        return "เรียกคำร้องซ่อมตาม lineId"
+
+    
+    get.("/repairs/all")  # เรียกคำร้องของซ่อมทั้งหมดบนระบบ
+        return "คำร้องซ่อมทุกรายการ"
+
+    
+    get.("/repairs/quotations") # เรียกใบเสนอราคา
+        body{
+            "repair_id": int
+        }
+        return "ใบเสนอราคาตาม ID คำร้องซ่อม"
+
+    
+    get.("/repairs/quotations/accept") # [ยืนยัน, ปฎิเสธ] ใบเสนอราคา
+        body{
+            quotations_id: int
+            status : str [accept, reject]
+        }
+        return ใบเสนอราคาที่อัพเดทสถานะ [ยืนยัน, ปฎิเสธ]
+
+    
+    get.("/repairs/quotations/pay") # จ่ายเงิน
+        body{
+            quotations_id: int
+        }
+        return ใบเสนอราคาที่อัพเดทสถานะ [จ่ายเงินแล้ว]
+
+
+------------------------------------------------------------------------------------------------------------------
+
+# admin manage ช่างซ่อมการจัดการกับ คำร้องซ่อม ที่ได้รับมา
+app.include_router(admin.router, prefix="/admin")
+
+endpoint
+    
+    post.("/admin/login") # เข้าสู่ระบบ
+        body{
+            username : str  # ตรงนี้ให้ใส่ email
+            password : str
+        }
+        return {"access_token": access_token, "token_type": "bearer"} # ส่งtoken ไป ที่ respone
+
+    
+    post.("/admin/logout") # ออกระบบ
+        # ฝั่ง Frontend ให้ลบ Token ออกจาก LocalStorage/Cookies
+        return {"message": "ออกจากระบบสำเร็จ"}
+
+   
+    post.("/admin/register")  # สมัครสมาชิกช่างซ่อม
+        body{
+            "displayName": str,
+            "firstName": str,
+            "lastName": str,
+            "phoneNumber": str,
+            "email": str,
+            "password": str"
+        }
+
+    
+    get.("/admin/repairs") # เรียกดู คำร้องซ่อมทั้งหมดที่รับของช่าง
+        return เรียกดู repairsRequest_list ทั้งหมดที่รับซ่อมของช่างที่ login
+
+
+    
+    put.("/admin/repair/update") # ช่างอัพเดทสถานะของ คำร้องซ่อม ของลูกค้า
+        body{
+            repair_id: int
+            status: str (ส่ง stutus ของ repairsRequest มาเช่น [กำลังไปรับเครื่อง, กำลังไปรับเครื่อง 
+                                        รับเครื่องแล้ว เครื่องถึงร้าน รอเช็คปัญหา ตรวจเช็คปัญปัญหา ส่งใบเสนอราคา 
+                                        จ่ายเงินแล้ว กำลังซ่อม ซ่อมเสร็จ กำลังส่งเครื่องกลับ ลูกค้ารับเครื่องแล้ว ])
+        }
+        return repairsRequest ที่อัพเดทสถานะแล้ว
+
+
+    
+    post.("/admin/quotation") # ช่างสร้างและส่งใบเสนอราคาให้กับลูกค้า
+        body{
+            "repairId": int,
+            "totalPrice": float,
+            "technicianNote": str,
+            "items": [
+                {
+                    "productName": str,         รายการจำนวนอะไหล่และราคา
+                    "quantity": int,
+                    "price": float
+                },
+                {
+                    "productName": str,
+                    "quantity": int,
+                    "price": float
+                }
+            ]
+        }
+        return "่json ของ quotations ที่สร้าง"
+
+
+------------------------------------------------------------------------------------------------------------------
+
+
+# payment method จัดการเกี่ยวกับ ระบบ payment
+app.include_router(payment.router, prefix="/payment")
+
+//ยังไม่ได้เขียน
