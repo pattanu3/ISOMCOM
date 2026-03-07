@@ -4,8 +4,8 @@ from sqlalchemy.orm import Session,joinedload
 from models.RepairRequest import RepairRequest
 from models.Quotation import Quotation
 from models.Technician import Technician
-from schemas.repair_request import RepairRequestCreate, RepairRequestUpdate
-from schemas.quotation import QuotationItemResponse
+from schemas.repair_request import RepairRequestCreate, RepairRequestUpdate, RepairRequestResponse
+from schemas.quotation import QuotationItemResponse,QuotationWithItemsResponse
 from database import get_db
 
 from services.repair_service import create_repair, get_repair_by_lineid
@@ -37,22 +37,39 @@ def get_repair_request(lineId: str, db: Session = Depends(get_db) ):
     return repair
 
 
+@router.get("/track")
+def get_repair_tracking(line_user_id: str, db: Session = Depends(get_db)):
+    # ค้นหางานซ่อมล่าสุดของลูกค้ารายนี้
+    repair = db.query(RepairRequest)\
+        .filter(RepairRequest.lineUserId == line_user_id)\
+        .filter(RepairRequest.status != "ลูกค้ากดรับเครื่องแล้ว")\
+        .order_by(RepairRequest.createdAt.desc())\
+        .options(joinedload(RepairRequest.technician))\
+        .first()
+    if not repair:
+        raise HTTPException(status_code=404, detail="ไม่พบข้อมูลแจ้งซ่อม")
+    
+    return repair
+
 
 # READ ALL Repairs
 @router.get("/all")
 def get_repair_requests( db: Session = Depends(get_db)):
-    return db.query(RepairRequest).all()
+    repairs = db.query(RepairRequest).options(
+        joinedload(RepairRequest.technician)
+    ).all()
+    return repairs
 
 
 # ลูกค้าดูใบเสนอราคา
-@router.get("/quotations", response_model=QuotationItemResponse)
+@router.get("/quotations", response_model=QuotationWithItemsResponse)
 def get_quotation(repair_id: int, db: Session = Depends(get_db)):
     # ค้นหาใบเสนอราคาพร้อมโหลด items ของมันออกมาด้วย
     quotation = db.query(Quotation).options(
-        joinedload(Quotation.items) # โหลดตาราง items มาด้วยเลย
+        joinedload(Quotation.repair),
+        joinedload(Quotation.items) 
     ).filter(
-        Quotation.repairId == repair_id,
-        Quotation.status == "รอการยืนยัน").first()
+        Quotation.repairId == repair_id).first()
 
     if not quotation:
         raise HTTPException(status_code=404, detail="ไม่พบใบเสนอราคา")

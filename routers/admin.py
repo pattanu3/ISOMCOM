@@ -26,6 +26,9 @@ from utils.auth import get_password_hash
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="login")
 
+
+
+
 # login token
 def get_current_technician(db: Session = Depends(get_db), token: str = Depends(oauth2_scheme)):
     try:
@@ -44,6 +47,16 @@ def get_current_technician(db: Session = Depends(get_db), token: str = Depends(o
     
     return tech # คืนค่าเป็น Object ของ Technician 
 
+
+@router.get("/me")
+def me(db: Session = Depends(get_db), current_tech: Technician = Depends(get_current_technician)):
+    tech = db.query(Technician).filter(Technician.id == current_tech.id).first()
+    return tech
+
+
+router.get("/info")
+def me(tect_id:int, db: Session = Depends(get_db)):
+    return db.query(Technician).filter(Technician.id == tect_id).first()
 
 
 # login 
@@ -109,21 +122,20 @@ def register_technician(tech_in: TechnicianCreate, db: Session = Depends(get_db)
 
 # เรียกดู repairsRequest ทั้งหมดที่รับซ่อม
 @router.get("/repairs")
-def list_repairs(tech_id: int,db: Session = Depends(get_db)):
+def list_repairs(db: Session = Depends(get_db), current_tech: Technician = Depends(get_current_technician)):
    repairs_list = db.query(RepairRequest).filter(
-                        RepairRequest.technicianID == tech_id,
+                        RepairRequest.technicianID == current_tech.id,
                         RepairRequest.status != "Complete").all()
    return repairs_list
 # def list_repairs(db: Session = Depends(get_db), current_tech: Technician = Depends(get_current_technician)):
 
 # อัพเดทสถานะ repairsRequest
 @router.put("/repair/update")
-def update_repair(repair_id: int, status: str, db: Session = Depends(get_db)):
-    repair = db.query(RepairRequest).filter(RepairRequest.id == repair_id).first()
-    updata_repair = update_status(repair_id,status,db)
-    if repair.lineUserId:
+def update_repair(queueId: str, status: str, db: Session = Depends(get_db)):
+    updata_repair = update_status(queueId,status,db)
+    if updata_repair.lineUserId:
         try:
-            push_update_notification(repair.lineUserId, status)
+            push_update_notification(updata_repair.lineUserId,updata_repair.queueId, status)
         except:
             pass # ป้องกัน Error ถ้าส่ง LINE ไม่สำเร็จแต่ DB อัปเดตไปแล้ว
     return updata_repair
@@ -132,7 +144,6 @@ def update_repair(repair_id: int, status: str, db: Session = Depends(get_db)):
 # ส่งใบเสนอราคา
 @router.post("/quotation/create")
 def create_quotation(obj_in: QuotationCreate, db: Session = Depends(get_db)):
-    
     # 1. สร้างหัวเอกสาร Quotation
     new_quotation = Quotation(
         repairId=obj_in.repairId,

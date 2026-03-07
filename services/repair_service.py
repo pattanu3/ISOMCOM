@@ -20,17 +20,17 @@ def create_repair(repair:RepairRequestCreate, db: Session = Depends(get_db)):
         func.count(RepairRequest.id).asc() # เรียงจากจำนวนงานน้อยไปมาก
     ).first()
 
-    # ส้รางแถว repair
+    # # ส้รางแถว repair
     new_repair = RepairRequest(
-        **repair.model_dump(),
-        technicianID = best_tech.id if best_tech else None, # มอบหมายงานให้ช่างที่ว่าง
-        status = "RepairRequested"
-    )   # ใช้ model_dump() เพื่อแปลง Pydantic เป็น Dict แล้วแตกค่าเข้า Model 
+        # แกะข้อมูลออกมาโดยไม่รวมฟิลด์ที่ต้องการจะกำหนดค่าเอง
+        **repair.model_dump(exclude={"technicianID", "status"}), 
+        technicianID = best_tech.id if best_tech else None,
+        status = "คำขอส่งซ่อม"
+    )
     db.add(new_repair)
     db.commit()
     db.refresh(new_repair)
-    return  new_repair
-
+    return new_repair
 
 
 def get_repair_by_lineid(lineId: str, db: Session = Depends(get_db)):
@@ -46,8 +46,8 @@ def get_repair_by_lineid(lineId: str, db: Session = Depends(get_db)):
 
 
 
-def update_status(repair_id, status, db: Session = Depends(get_db)):
-    repair = db.query(RepairRequest).filter(RepairRequest.id == repair_id).first()
+def update_status(queueId, status, db: Session = Depends(get_db)):
+    repair = db.query(RepairRequest).filter(RepairRequest.queueId == queueId).first()
     if not repair:
         return None
     repair.status = status
